@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== ENUMS =====
+enum UserRole {
+  ADMIN
+  MANAGER
+  ASSIGNEE
+  CHECKER
+}
+
+enum TaskStatus {
+  IN_PROGRESS
+  HOLD
+  DONE
+}
+
+enum Remark {
+  DONE
+  HOLD
+  IN_PROGRESS
+}
+
+enum ProjectStatus {
+  RUNNING
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+// ===== MODELS =====
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  tasks     Task[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("categories")
+}
+
+model User {
+  id             Int         @id @default(autoincrement())
+  fullName       String
+  contact        String      @unique
+  password       String
+  role           UserRole    @default(ASSIGNEE)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  refreshToken   String?
+
+  // Relations
+  assignedTasks  Task[]      @relation("AssignedTasks")
+  projectChecks  Project[]   @relation("ProjectChecker")
+  managedProjects Project[]  @relation("ProjectManager")
+  profile        Profile?    // one-to-one relation with Profile
+
+  @@map("users")
+}
+
+model Project {
+  id          Int           @id @default(autoincrement())
+  name        String        @unique 
+  description String        
+  startDate   DateTime
+  endDate     DateTime?
+  status      ProjectStatus @default(RUNNING)
+  progress    Int           @default(0) 
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Relations 
+  tasks       Task[]
+
+  checkerId   Int?
+  checker     User?         @relation("ProjectChecker", fields: [checkerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  managerId   Int?
+  manager     User?         @relation("ProjectManager", fields: [managerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@map("projects")
+  @@index([checkerId])
+  @@index([managerId]) 
+}
+
+model Task {
+  id         Int         @id @default(autoincrement())
+  projectId  Int
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  note       String?
+  remark     Remark?
+  progress   Int         @default(0)
+  status     TaskStatus  @default(IN_PROGRESS)
+  categoryId Int
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  assigneeId Int?
+  assignee   User?       @relation("AssignedTasks", fields: [assigneeId], references: [id], onDelete: SetNull)
+  startDate  DateTime
+  endDate    DateTime
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@map("tasks")
+  @@index([projectId])
+  @@index([categoryId])
+  @@index([assigneeId])
+}
+
+model Profile {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatar    String? // image path or URL
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@map("profiles")
+  @@index([userId])
+}
